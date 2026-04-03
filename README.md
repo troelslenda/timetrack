@@ -12,6 +12,14 @@ A simple Go CLI for start/stop time tracking in a readable JSON file.
 - If a start note was set, it is prefilled on stop for quick edits.
 - Optional `fzf` resume helper that lists timers from the last 48 hours.
 - `--summary` shows day span as: first start to last end.
+- Projects are selected from a predefined list (via `fzf` when available, otherwise numeric/manual input):
+  - medarbejder udvikling
+  - support
+  - drift
+  - tekniske problemer
+  - kursus
+  - etc
+- Project selection is available on both start and stop.
 - Stores data in `~/.timetrack/timers.json` by default (override with `--file`).
 
 ## Install

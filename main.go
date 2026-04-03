@@ -16,6 +16,15 @@ import (
 
 const timeLayout = time.RFC3339
 
+var defaultProjects = []string{
+	"medarbejder udvikling",
+	"support",
+	"drift",
+	"tekniske problemer",
+	"kursus",
+	"etc",
+}
+
 type Entry struct {
 	ID      string `json:"id"`
 	Project string `json:"project,omitempty"`
@@ -87,9 +96,7 @@ func startTimer(store *Store, project string) error {
 		return err
 	}
 
-	if project == "" {
-		project, _ = promptOptional("Project (optional, for future Promark mapping)", "")
-	}
+	project = promptProject(project)
 
 	now := time.Now().UTC()
 	entry := Entry{
@@ -110,6 +117,7 @@ func stopTimer(store *Store, active *Entry) error {
 	if err != nil {
 		return err
 	}
+	active.Project = promptProject(strings.TrimSpace(active.Project))
 	now := time.Now().UTC()
 	active.End = now.Format(timeLayout)
 	active.Note = strings.TrimSpace(note)
@@ -238,6 +246,67 @@ func humanDuration(d time.Duration) string {
 	h := int(d.Hours())
 	m := int(d.Minutes()) % 60
 	return fmt.Sprintf("%02dh%02dm", h, m)
+}
+
+func promptProject(current string) string {
+	projects := append([]string{}, defaultProjects...)
+	if current != "" && !contains(projects, current) {
+		projects = append([]string{current}, projects...)
+	}
+
+	if picked, err := selectStringWithFZF("project> ", projects); err == nil {
+		return picked
+	}
+
+	fmt.Println("Select project:")
+	for i, p := range projects {
+		fmt.Printf("  %d) %s\n", i+1, p)
+	}
+	choice, err := promptOptional("Project number/name", current)
+	if err != nil {
+		return current
+	}
+	choice = strings.TrimSpace(choice)
+	if choice == "" {
+		return current
+	}
+	if idx, convErr := parsePositiveInt(choice); convErr == nil && idx >= 1 && idx <= len(projects) {
+		return projects[idx-1]
+	}
+	return choice
+}
+
+func selectStringWithFZF(prompt string, values []string) (string, error) {
+	if _, err := exec.LookPath("fzf"); err != nil {
+		return "", errNoFZF
+	}
+	cmd := exec.Command("fzf", "--prompt", prompt, "--height", "40%", "--reverse")
+	cmd.Stdin = strings.NewReader(strings.Join(values, "\n"))
+	out, err := cmd.Output()
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(string(out)), nil
+}
+
+func contains(values []string, target string) bool {
+	for _, v := range values {
+		if v == target {
+			return true
+		}
+	}
+	return false
+}
+
+func parsePositiveInt(s string) (int, error) {
+	n := 0
+	for _, r := range s {
+		if r < '0' || r > '9' {
+			return 0, fmt.Errorf("not an integer")
+		}
+		n = (n * 10) + int(r-'0')
+	}
+	return n, nil
 }
 
 func formatShort(s string) string {
